@@ -49,14 +49,16 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function useRecording({
   roomId,
-  audioTrack,
-  videoTrack,
+  audioTracks,
+  videoTracks,
   isHost,
   isConnected,
 }: {
   roomId: string;
-  audioTrack: { mediaStreamTrack: MediaStreamTrack } | null;
-  videoTrack: { mediaStreamTrack: MediaStreamTrack } | null;
+  /** All participants' audio tracks (host + guests) to include in the recording. */
+  audioTracks: Array<{ mediaStreamTrack: MediaStreamTrack }>;
+  /** All participants' video tracks (host + guests) to include in the recording. */
+  videoTracks: Array<{ mediaStreamTrack: MediaStreamTrack }>;
   isHost: boolean;
   isConnected: boolean;
 }) {
@@ -198,7 +200,13 @@ export function useRecording({
   // --- start recording -----------------------------------------------------
 
   const start = useCallback(async () => {
-    if (!isHost || !isConnected || !audioTrack) return;
+    if (
+      !isHost ||
+      !isConnected ||
+      (audioTracks.length === 0 && videoTracks.length === 0)
+    ) {
+      return;
+    }
 
     if (typeof MediaRecorder === "undefined") {
       setError("Your browser does not support recording.");
@@ -211,28 +219,31 @@ export function useRecording({
     setError(null);
 
     try {
-      const mimeCandidates = videoTrack ? VIDEO_MIME_CANDIDATES : AUDIO_MIME_CANDIDATES;
+      const mimeCandidates = videoTracks.length > 0 ? VIDEO_MIME_CANDIDATES : AUDIO_MIME_CANDIDATES;
       const mimeType = mimeCandidates.find((candidate) =>
         MediaRecorder.isTypeSupported(candidate),
       );
 
       if (!mimeType) {
         throw new Error(
-          videoTrack
+          videoTracks.length > 0
             ? "This browser cannot record WebM video."
             : "This browser cannot record Opus audio.",
         );
       }
 
-      // Wrap the already-published tracks. Do not call getUserMedia again and
-      // never stop these tracks — LiveKit owns them for the duration of the call.
-      const mediaStream = new MediaStream([audioTrack.mediaStreamTrack]);
-      if (videoTrack) mediaStream.addTrack(videoTrack.mediaStreamTrack);
+      // Wrap every participant's published tracks. Do not call getUserMedia
+      // again and never stop these tracks — LiveKit owns them for the
+      // duration of the call. The host's recording captures the whole room:
+      // local mic/camera plus every subscribed guest track.
+      const mediaStream = new MediaStream();
+      for (const track of audioTracks) mediaStream.addTrack(track.mediaStreamTrack);
+      for (const track of videoTracks) mediaStream.addTrack(track.mediaStreamTrack);
 
       const mediaRecorder = new MediaRecorder(mediaStream, {
         mimeType,
         audioBitsPerSecond: 96_000,
-        ...(videoTrack ? { videoBitsPerSecond: 3_000_000 } : {}),
+        ...(videoTracks.length > 0 ? { videoBitsPerSecond: 3_000_000 } : {}),
       });
 
       mediaRecorderRef.current = mediaRecorder;
@@ -281,7 +292,7 @@ export function useRecording({
       setError(caught instanceof Error ? caught.message : "Failed to start recording.");
       setState("error");
     }
-  }, [roomId, audioTrack, videoTrack, isHost, isConnected, flushPendingPart, resetSession]);
+  }, [roomId, audioTracks, videoTracks, isHost, isConnected, flushPendingPart, resetSession]);
 
   // --- stop recording ------------------------------------------------------
 
@@ -371,7 +382,7 @@ export function useRecording({
     };
   }, []);
 
-  const canStart = isHost && isConnected && !!audioTrack && state === "idle";
+  const canStart = isHost && isConnected && audioTracks.length > 0 && state === "idle";
   const canStop = state === "recording" || state === "uploading" || state === "stopping";
 
   return {

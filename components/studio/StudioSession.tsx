@@ -123,10 +123,22 @@ export function StudioSession({
   });
 
   // Host-side recording: MediaRecorder → presigned parts → Neon Object Storage.
+  // Captures every subscribed participant's audio + video, not just the host.
+  const audioTracks = participants
+    .map((participant) => participant.audioTrack)
+    .filter((track): track is NonNullable<typeof track> => track !== null) as Array<{
+      mediaStreamTrack: MediaStreamTrack;
+    }>;
+  const videoTracks = participants
+    .map((participant) => participant.videoTrack)
+    .filter((track): track is NonNullable<typeof track> => track !== null) as Array<{
+      mediaStreamTrack: MediaStreamTrack;
+    }>;
+
   const recording = useRecording({
     roomId: room.id,
-    audioTrack: local?.audioTrack ?? null,
-    videoTrack: local?.videoTrack ?? null,
+    audioTracks,
+    videoTracks,
     isHost: viewer.role === "host",
     isConnected: status === "connected",
   });
