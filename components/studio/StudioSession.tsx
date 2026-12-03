@@ -133,7 +133,7 @@ export function StudioSession({
 
   const canModerate = can(viewer.role, "muteOthers");
   const canEndRoom = can(viewer.role, "endRoom");
-  const { state: recordingState, stop: stopRecording } = recording;
+  const { state: recordingState, start: startRecording, stop: stopRecording } = recording;
   const [moderationPending, setModerationPending] = useState<string | null>(null);
   const [moderationError, setModerationError] = useState<string | null>(null);
 
@@ -205,6 +205,13 @@ export function StudioSession({
       } else if (event.key.toLowerCase() === "c") {
         event.preventDefault();
         toggleCaptions();
+      } else if (event.key.toLowerCase() === "r" && viewer.role === "host") {
+        event.preventDefault();
+        if (recordingState === "idle" || recordingState === "error") {
+          startRecording();
+        } else {
+          stopRecording();
+        }
       } else if (event.key === "Escape") {
         writeCaptionsOpen(false);
       }
@@ -215,7 +222,7 @@ export function StudioSession({
     return () => {
       window.removeEventListener("keydown", handleShortcut);
     };
-  }, [toggleMicrophone, toggleCaptions]);
+  }, [toggleMicrophone, toggleCaptions, recordingState, viewer.role, startRecording, stopRecording]);
 
   const backHref = guestDisplayName ? "/" : "/dashboard";
 

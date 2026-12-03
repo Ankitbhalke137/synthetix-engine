@@ -144,11 +144,6 @@ export function ControlBar({
   onToggleRecording: () => void;
   onLeave: () => void;
 }) {
-  // `isRecording` already covers recording → uploading → stopping. Including
-  // `recordingError` here would latch the button disabled after one failure,
-  // with no way to retry.
-  const recordingBusy = isRecording;
-
   return (
     <div className="mx-auto flex w-full max-w-3xl items-center justify-center gap-2">
       <DeviceButton
@@ -203,7 +198,7 @@ export function ControlBar({
               : "Start recording (host only)"
         }
         onClick={onToggleRecording}
-        disabled={disabled || recordingBusy}
+        disabled={disabled}
         className={`grid size-11 place-items-center rounded-control border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
           isRecording
             ? "border-danger bg-danger text-white"

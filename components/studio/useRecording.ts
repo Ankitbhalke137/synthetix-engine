@@ -296,10 +296,16 @@ export function useRecording({
     try {
       // `stop` fires one last `dataavailable` and then `stop`; waiting for the
       // stop event guarantees the final bytes are buffered before we flush.
-      await new Promise<void>((resolve) => {
-        mediaRecorder.addEventListener("stop", () => resolve(), { once: true });
-        mediaRecorder.stop();
-      });
+      // A timeout guards against browsers that never fire the stop event.
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          mediaRecorder.addEventListener("stop", () => resolve(), { once: true });
+          mediaRecorder.stop();
+        }),
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error("Recorder stop timed out.")), 5_000);
+        }),
+      ]);
 
       mediaRecorderRef.current = null;
 
